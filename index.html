@@ -494,10 +494,9 @@
       if(!raw) return;
       var saved = JSON.parse(raw);
       if(saved.date !== state.date){
-        // new day -> auto reset
+        // new day -> auto reset (option C)
         state.checks = {};
         state.tallies = {};
-        state.date = state.date;
       }else{
         state.checks = saved.checks || {};
         state.tallies = saved.tallies || {};
@@ -692,8 +691,8 @@
 
   // PWA Service Worker Registration
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    window.addEventListener("load", function() {
+      navigator.serviceWorker.register("./sw.js").catch(function() {});
     });
   }
 })();
