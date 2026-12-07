@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>100-a-Day — Remote Application Tracker</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #171a23;
+    --panel2: #1e2230;
+    --border: #2a2f40;
+    --text: #e8eaf2;
+    --muted: #8b90a3;
+    --green: #2ecc71;
+    --green-dim: #1d5c3a;
+    --blue: #4f8cff;
+    --red: #ff5d5d;
+    --amber: #ffb84f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh; padding: 24px 16px 80px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header h1 { font-size: 1.6rem; letter-spacing: -0.5px; }
+  header .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px; margin-top: 18px;
+  }
+
+  .scoreboard { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .big-count { font-size: 3rem; font-weight: 800; line-height: 1; }
+  .big-count small { font-size: 1.2rem; color: var(--muted); font-weight: 600; }
+  .target-edit { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; }
+  .target-edit input {
+    width: 70px; background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 6px 8px; font-size: 0.95rem; text-align: center;
+  }
+  .msg { font-size: 0.95rem; margin-top: 10px; min-height: 1.3em; }
+  .msg.ok { color: var(--green); font-weight: 700; }
+  .msg.close { color: var(--amber); }
+
+  .bar-outer {
+    height: 14px; background: var(--panel2); border-radius: 999px;
+    margin-top: 14px; overflow: hidden; border: 1px solid var(--border);
+  }
+  .bar-inner { height: 100%; width: 0%; background: var(--blue); border-radius: 999px; transition: width .3s ease; }
+  .bar-inner.done { background: var(--green); }
+
+  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 10px; padding: 9px 16px;
+    border: 1px solid var(--border); background: var(--panel2); color: var(--text);
+    transition: background .15s;
+  }
+  button:hover { background: #262b3c; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700; }
+  button.primary:hover { background: #3f7ae6; }
+  button.danger { color: var(--red); border-color: #4a2a2a; }
+
+  .history { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .day {
+    flex: 1; min-width: 80px; text-align: center; background: var(--panel2);
+    border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px;
+  }
+  .day .d-count { font-weight: 800; font-size: 1.05rem; }
+  .day .d-label { color: var(--muted); font-size: 0.7rem; margin-top: 2px; }
+  .day.hit { border-color: var(--green); }
+  .day.hit .d-count { color: var(--green); }
+  .day.today { border-color: var(--blue); }
+
+  .controls { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
+  .controls input[type="text"] {
+    flex: 1; min-width: 220px; background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 10px; padding: 10px 14px; font-size: 0.95rem;
+  }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .chip {
+    font-size: 0.78rem; padding: 5px 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel2); color: var(--muted); cursor: pointer;
+  }
+  .chip.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+  .cat-title {
+    margin: 22px 0 10px; font-size: 0.85rem; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--muted); font-weight: 700;
+  }
+  .site {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px;
+  }
+  .site.applied { border-color: var(--green-dim); background: #14201a; }
+  .site .info { flex: 1; min-width: 0; }
+  .site .name { font-weight: 700; font-size: 0.98rem; color: var(--text); text-decoration: none; }
+  .site .name:hover { text-decoration: underline; color: var(--blue); }
+  .site .meta { color: var(--muted); font-size: 0.78rem; margin-top: 2px; }
+  .toggle {
+    min-width: 132px; text-align: center; font-weight: 700; font-size: 0.85rem;
+    border-radius: 999px; padding: 8px 14px;
+  }
+  .toggle.not { color: var(--muted); }
+  .toggle.applied { background: var(--green); border-color: var(--green); color: #08130c; }
+  .empty { color: var(--muted); text-align: center; padding: 30px; }
+  footer { color: var(--muted); font-size: 0.78rem; margin-top: 30px; text-align: center; line-height: 1.6; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎯 100-a-Day</h1>
+    <div class="sub" id="todayLabel"></div>
+  </header>
+
+  <section class="card">
+    <div class="scoreboard">
+      <div class="big-count"><span id="count">0</span> <small id="targetLabel">/ 100</small></div>
+      <div class="target-edit">
+        Daily target:
+        <input type="number" id="targetInput" min="1" max="999" value="100">
+      </div>
+    </div>
+    <div class="bar-outer"><div class="bar-inner" id="bar"></div></div>
+    <div class="msg" id="msg"></div>
+    <div class="actions">
+      <button class="primary" id="quickAdd">+ Log an application (no site)</button>
+      <button class="danger" id="resetToday">Reset today</button>
+    </div>
+    <div class="history" id="history"></div>
+  </section>
+
+  <div class="controls">
+    <input type="text" id="search" placeholder="Search sites…">
+  </div>
+  <div class="chips" id="chips"></div>
+
+  <div id="list"></div>
+
+  <footer>
+    Progress is saved in this browser (localStorage) per calendar day.<br>
+    Only count real, submitted applications — quality beats quantity.
+  </footer>
+</div>
+
+<script>
+const SITES = [
+  // ---- Global remote job boards ----
+  { name: "Remote OK", url: "https://remoteok.com", cat: "Global remote job boards", note: "Worldwide, tech-heavy" },
+  { name: "We Work Remotely", url: "https://weworkremotely.com", cat: "Global remote job boards", note: "Worldwide, largest remote board" },
+  { name: "Remotive", url: "https://remotive.com", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "Working Nomads", url: "https://www.workingnomads.com", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "Remote.co", url: "https://remote.co", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "JustRemote", url: "https://justremote.co", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "Jobspresso", url: "https://jobspresso.co", cat: "Global remote job boards", note: "Hand-curated listings" },
+  { name: "Virtual Vocations", url: "https://www.virtualvocations.com", cat: "Global remote job boards", note: "US-leaning but worldwide listings" },
+  { name: "Dynamite Jobs", url: "https://dynamitejobs.com", cat: "Global remote job boards", note: "Remote-first companies" },
+  { name: "NoDesk", url: "https://nodesk.co", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "Pangian", url: "https://pangian.com", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "Himalayas", url: "https://himalayas.app", cat: "Global remote job boards", note: "Worldwide, shows time-zone overlap" },
+  { name: "Wellfound", url: "https://wellfound.com", cat: "Global remote job boards", note: "Startup roles, formerly AngelList" },
+  { name: "Remote Work Hub", url: "https://remoteworkhub.com", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "DailyRemote", url: "https://dailyremote.com", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "Remoters", url: "https://remoters.net", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "RemoteHub", url: "https://www.remotehub.com", cat: "Global remote job boards", note: "Worldwide + profile matching" },
+  { name: "Skip the Drive", url: "https://www.skipthedrive.com", cat: "Global remote job boards", note: "Worldwide" },
+  { name: "4 Day Week", url: "https://4dayweek.io", cat: "Global remote job boards", note: "Short-week remote companies" },
+  { name: "Landing.jobs", url: "https://landing.jobs", cat: "Global remote job boards", note: "Tech, Europe/remote" },
+  { name: "EU-Startups Job Board", url: "https://jobs.eu-startups.com", cat: "Global remote job boards", note: "European startups, many remote" },
+  { name: "Built In (Remote)", url: "https://builtin.com/jobs/remote", cat: "Global remote job boards", note: "Filter Remote" },
+
+  // ---- South Africa job boards (filter for "remote") ----
+  { name: "Careers24", url: "https://www.careers24.com", cat: "South Africa job boards", note: "Search 'remote'" },
+  { name: "Pnet", url: "https://www.pnet.co.za", cat: "South Africa job boards", note: "Large SA board, remote filter" },
+  { name: "CareerJunction", url: "https://www.careerjunction.co.za", cat: "South Africa job boards", note: "SA recruitment data" },
+  { name: "Indeed South Africa", url: "https://za.indeed.com", cat: "South Africa job boards", note: "Search 'remote' + location" },
+  { name: "Careers Portal", url: "https://careersportal.co.za", cat: "South Africa job boards", note: "SA + learnerships" },
+  { name: "Job Mail", url: "https://www.jobmail.co.za", cat: "South Africa job boards", note: "Search 'remote'" },
+  { name: "CareerWeb", url: "https://www.careerweb.co.za", cat: "South Africa job boards", note: "SA recruitment" },
+  { name: "Jobs.co.za", url: "https://www.jobs.co.za", cat: "South Africa job boards", note: "Search 'remote'" },
+  { name: "OfferZen", url: "https://www.offerzen.com", cat: "South Africa job boards", note: "SA tech talent marketplace, many remote-EU roles" },
+  { name: "Giraffe", url: "https://giraffe.co.za", cat: "South Africa job boards", note: "Mobile-first SA job matching" },
+  { name: "Youth Village", url: "https://www.youthvillage.co.za", cat: "South Africa job boards", note: "Entry-level + internships" },
+  { name: "Adzuna South Africa", url: "https://www.adzuna.co.za", cat: "South Africa job boards", note: "Aggregator, remote filter" },
+  { name: "Talent.com (SA)", url: "https://www.talent.com", cat: "South Africa job boards", note: "Aggregator, set location to South Africa" },
+  { name: "Jooble South Africa", url: "https://za.jooble.org", cat: "South Africa job boards", note: "Aggregator, search 'remote'" },
+  { name: "Careerjet South Africa", url: "https://www.careerjet.co.za", cat: "South Africa job boards", note: "Aggregator, search 'remote'" },
+  { name: "LinkedIn Jobs", url: "https://www.linkedin.com/jobs", cat: "South Africa job boards", note: "Filter: Remote + South Africa" },
+  { name: "Glassdoor", url: "https://www.glassdoor.com", cat: "South Africa job boards", note: "Remote filter + company reviews" },
+  { name: "Google Jobs", url: "https://www.google.com/search?q=remote+jobs+south+africa", cat: "South Africa job boards", note: "Aggregates everything above" },
+
+  // ---- Freelance & talent marketplaces ----
+  { name: "Upwork", url: "https://www.upwork.com", cat: "Freelance marketplaces", note: "Largest freelance marketplace, open to SA" },
+  { name: "Fiverr", url: "https://www.fiverr.com", cat: "Freelance marketplaces", note: "Gig-based, open to SA" },
+  { name: "Freelancer.com", url: "https://www.freelancer.com", cat: "Freelance marketplaces", note: "Open to SA" },
+  { name: "PeoplePerHour", url: "https://www.peopleperhour.com", cat: "Freelance marketplaces", note: "UK-based, worldwide" },
+  { name: "Guru", url: "https://www.guru.com", cat: "Freelance marketplaces", note: "Worldwide" },
+  { name: "Toptal", url: "https://www.toptal.com", cat: "Freelance marketplaces", note: "Screened top-3% talent, worldwide" },
+  { name: "Arc.dev", url: "https://arc.dev", cat: "Freelance marketplaces", note: "Remote dev jobs, vetted + direct" },
+  { name: "Gun.io", url: "https://www.gun.io", cat: "Freelance marketplaces", note: "Vetted freelance developers" },
+  { name: "Lemon.io", url: "https://lemon.io", cat: "Freelance marketplaces", note: "Vetted devs for startups" },
+  { name: "Turing", url: "https://www.turing.com", cat: "Freelance marketplaces", note: "Remote dev tests + placement" },
+  { name: "Andela", url: "https://andela.com", cat: "Freelance marketplaces", note: "African talent, global clients" },
+  { name: "Crossover", url: "https://www.crossover.com", cat: "Freelance marketplaces", note: "Full-time remote, hires South Africans often" },
+  { name: "X-Team", url: "https://x-team.com", cat: "Freelance marketplaces", note: "Remote dev teams, worldwide" },
+  { name: "Somewhere", url: "https://somewhere.com", cat: "Freelance marketplaces", note: "Places offshore talent incl. SA" },
+  { name: "Contra", url: "https://contra.com", cat: "Freelance marketplaces", note: "Commission-free freelance" },
+  { name: "Braintrust", url: "https://www.usebraintrust.com", cat: "Freelance marketplaces", note: "User-owned talent network" },
+  { name: "Codeable", url: "https://codeable.io", cat: "Freelance marketplaces", note: "WordPress experts only" },
+  { name: "99designs", url: "https://99designs.com", cat: "Freelance marketplaces", note: "Designers" },
+
+  // ---- Remote-first companies (apply on careers page) ----
+  { name: "Automattic", url: "https://automattic.com/work-with-us", cat: "Remote-first companies", note: "Fully distributed, hires worldwide" },
+  { name: "GitLab", url: "https://about.gitlab.com/jobs", cat: "Remote-first companies", note: "All-remote, hires worldwide" },
+  { name: "Zapier", url: "https://zapier.com/jobs", cat: "Remote-first companies", note: "Remote-first (Americas/EMEA)" },
+  { name: "Doist", url: "https://doist.com/careers", cat: "Remote-first companies", note: "Fully remote, worldwide" },
+  { name: "Buffer", url: "https://buffer.com/journey", cat: "Remote-first companies", note: "Fully remote" },
+  { name: "Toggl", url: "https://toggl.com/jobs", cat: "Remote-first companies", note: "Fully remote, worldwide" },
+  { name: "Canonical (Ubuntu)", url: "https://canonical.com/careers", cat: "Remote-first companies", note: "Home-based worldwide, hires in SA" },
+  { name: "Kinsta", url: "https://kinsta.com/careers", cat: "Remote-first companies", note: "Fully remote hosting company" },
+  { name: "Contentsquare (Hotjar)", url: "https://www.contentsquare.com/careers", cat: "Remote-first companies", note: "Remote-first in EMEA" },
+  { name: "Ghost", url: "https://ghost.org/careers", cat: "Remote-first companies", note: "Fully remote" },
+  { name: "DuckDuckGo", url: "https://duckduckgo.com/hiring", cat: "Remote-first companies", note: "Location-flexible" },
+  { name: "Wikimedia Foundation", url: "https://wikimediafoundation.org/careers", cat: "Remote-first companies", note: "Distributed, worldwide" },
+  { name: "Mozilla", url: "https://www.mozilla.org/careers", cat: "Remote-first companies", note: "Remote-friendly, multiple regions" },
+  { name: "Superside", url: "https://www.superside.com/careers", cat: "Remote-first companies", note: "Design-as-a-service, actively hires South Africans" },
+  { name: "Kraken", url: "https://www.kraken.com/careers", cat: "Remote-first companies", note: "Crypto exchange, remote worldwide" },
+  { name: "Binance", url: "https://www.binance.com/en/careers", cat: "Remote-first companies", note: "Crypto, many remote roles" },
+  { name: "Deel", url: "https://www.deel.com/careers", cat: "Remote-first companies", note: "Fully remote, hires worldwide" },
+  { name: "SafetyWing", url: "https://safetywing.com/careers", cat: "Remote-first companies", note: "Nomad insurance, fully remote" },
+  { name: "TestGorilla", url: "https://www.testgorilla.com/careers", cat: "Remote-first companies", note: "Fully remote, worldwide incl. Africa" },
+  { name: "Time Doctor", url: "https://www.timedoctor.com/careers", cat: "Remote-first companies", note: "Fully remote, SA team members" },
+
+  // ---- AI, microtasks & paid studies ----
+  { name: "Appen", url: "https://www.appen.com", cat: "AI, microtasks & paid studies", note: "Data/AI projects, SA projects available" },
+  { name: "TELUS Digital AI", url: "https://www.telusdigital.com", cat: "AI, microtasks & paid studies", note: "Crowdsourcing/rating projects" },
+  { name: "Outlier", url: "https://outlier.ai", cat: "AI, microtasks & paid studies", note: "AI training, pays in USD" },
+  { name: "Remotasks", url: "https://www.remotasks.com", cat: "AI, microtasks & paid studies", note: "AI labelling, open to SA" },
+  { name: "Clickworker", url: "https://www.clickworker.com", cat: "AI, microtasks & paid studies", note: "Microtasks, worldwide" },
+  { name: "Prolific", url: "https://www.prolific.com", cat: "AI, microtasks & paid studies", note: "Paid academic studies" },
+  { name: "UserTesting", url: "https://www.usertesting.com/get-paid-to-test", cat: "AI, microtasks & paid studies", note: "Paid website/app testing" },
+  { name: "Userlytics", url: "https://www.userlytics.com", cat: "AI, microtasks & paid studies", note: "Paid usability tests" },
+  { name: "uTest", url: "https://www.utest.com", cat: "AI, microtasks & paid studies", note: "Paid QA/testing projects" },
+  { name: "Respondent", url: "https://www.respondent.io", cat: "AI, microtasks & paid studies", note: "High-paying research interviews" },
+
+  // ---- Online tutoring & teaching ----
+  { name: "Preply", url: "https://preply.com", cat: "Online tutoring & teaching", note: "Teach any subject/language" },
+  { name: "italki", url: "https://www.italki.com", cat: "Online tutoring & teaching", note: "Teach English or other languages" },
+  { name: "Cambly", url: "https://www.cambly.com", cat: "Online tutoring & teaching", note: "Casual English conversation tutoring" },
+  { name: "Skooli", url: "https://www.skooli.com", cat: "Online tutoring & teaching", note: "Academic tutoring" },
+  { name: "AmazingTalker", url: "https://en.amazingtalker.com", cat: "Online tutoring & teaching", note: "Language tutoring, set your rate" },
+  { name: "Superprof South Africa", url: "https://www.superprof.co.za", cat: "Online tutoring & teaching", note: "Online or in-person tutoring" },
+  { name: "Teach Away", url: "https://www.teachaway.com", cat: "Online tutoring & teaching", note: "Online teaching jobs board" },
+
+  // ---- Writing, translation & voice ----
+  { name: "ProBlogger Job Board", url: "https://problogger.com/jobs", cat: "Writing, translation & voice", note: "Blogging/writing gigs, worldwide" },
+  { name: "Gengo", url: "https://gengo.com", cat: "Writing, translation & voice", note: "Translation, take a test to join" },
+  { name: "Unbabel", url: "https://www.unbabel.com", cat: "Writing, translation & voice", note: "AI-assisted translation" },
+  { name: "ProZ", url: "https://www.proz.com", cat: "Writing, translation & voice", note: "Translation marketplace" },
+  { name: "Voice123", url: "https://voice123.com", cat: "Writing, translation & voice", note: "Paid voice-over work" }
+];
+
+const TARGET_KEY = "hundredaday.target";
+const DATA_KEY = "hundredaday.data";
+const CATS = [...new Set(SITES.map(s => s.cat))];
+
+let target = parseInt(localStorage.getItem(TARGET_KEY), 10) || 100;
+let data = {};
+try { data = JSON.parse(localStorage.getItem(DATA_KEY)) || {}; } catch (e) { data = {}; }
+let activeCat = "All";
+let query = "";
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function dayData(key) {
+  if (!data[key]) data[key] = { sites: {}, extra: 0 };
+  return data[key];
+}
+function save() {
+  localStorage.setItem(DATA_KEY, JSON.stringify(data));
+  localStorage.setItem(TARGET_KEY, String(target));
+}
+function isApplied(siteName) { return !!dayData(todayKey()).sites[siteName]; }
+function todayCount() {
+  const d = dayData(todayKey());
+  return Object.keys(d.sites).length + d.extra;
+}
+
+const $ = id => document.getElementById(id);
+
+function renderScoreboard() {
+  const count = todayCount();
+  $("count").textContent = count;
+  $("targetLabel").textContent = "/ " + target;
+  $("targetInput").value = target;
+  const pct = Math.min(100, Math.round((count / target) * 100));
+  const bar = $("bar");
+  bar.style.width = pct + "%";
+  bar.classList.toggle("done", count >= target);
+  const msg = $("msg");
+  if (count >= target) {
+    msg.className = "msg ok";
+    msg.textContent = "🎉 Target smashed! " + count + " applications submitted today. Go rest.";
+  } else if (count >= target * 0.75) {
+    msg.className = "msg close";
+    msg.textContent = (target - count) + " to go — you're in the final stretch!";
+  } else {
+    msg.className = "msg";
+    msg.textContent = (target - count) + " more applications to hit today's target of " + target + ".";
+  }
+  $("todayLabel").textContent = new Date().toLocaleDateString("en-ZA", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+}
+
+function renderHistory() {
+  const hist = $("history");
+  hist.innerHTML = "";
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    const entry = data[key];
+    const c = entry ? Object.keys(entry.sites).length + entry.extra : 0;
+    const div = document.createElement("div");
+    div.className = "day" + (c >= target && c > 0 ? " hit" : "") + (i === 0 ? " today" : "");
+    div.innerHTML = '<div class="d-count">' + c + '</div><div class="d-label">' +
+      (i === 0 ? "Today" : d.toLocaleDateString("en-ZA", { weekday: "short" })) + "</div>";
+    hist.appendChild(div);
+  }
+}
+
+function renderChips() {
+  const chips = $("chips");
+  chips.innerHTML = "";
+  ["All", ...CATS].forEach(cat => {
+    const b = document.createElement("button");
+    b.className = "chip" + (cat === activeCat ? " active" : "");
+    b.textContent = cat === "All" ? "All (" + SITES.length + ")" : cat;
+    b.onclick = () => { activeCat = cat; renderChips(); renderList(); };
+    chips.appendChild(b);
+  });
+}
+
+function renderList() {
+  const list = $("list");
+  list.innerHTML = "";
+  const q = query.toLowerCase();
+  let shown = 0;
+  CATS.forEach(cat => {
+    if (activeCat !== "All" && activeCat !== cat) return;
+    const sites = SITES.filter(s =>
+      s.cat === cat &&
+      (!q || s.name.toLowerCase().includes(q) || s.note.toLowerCase().includes(q))
+    );
+    if (!sites.length) return;
+    const title = document.createElement("div");
+    title.className = "cat-title";
+    title.textContent = cat;
+    list.appendChild(title);
+    sites.forEach(site => {
+      shown++;
+      const applied = isApplied(site.name);
+      const row = document.createElement("div");
+      row.className = "site" + (applied ? " applied" : "");
+      const info = document.createElement("div");
+      info.className = "info";
+      info.innerHTML = '<a class="name" href="' + site.url + '" target="_blank" rel="noopener">' +
+        site.name + '</a><div class="meta">' + site.note + "</div>";
+      const btn = document.createElement("button");
+      btn.className = "toggle " + (applied ? "applied" : "not");
+      btn.textContent = applied ? "✔ Applied today" : "Not applied";
+      btn.onclick = () => {
+        const d = dayData(todayKey());
+        if (d.sites[site.name]) delete d.sites[site.name];
+        else d.sites[site.name] = true;
+        save(); renderAll();
+      };
+      row.appendChild(info);
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  });
+  if (!shown) {
+    const e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = "No sites match your search.";
+    list.appendChild(e);
+  }
+}
+
+function renderAll() { renderScoreboard(); renderHistory(); renderList(); }
+
+$("quickAdd").onclick = () => { dayData(todayKey()).extra++; save(); renderAll(); };
+$("resetToday").onclick = () => {
+  if (confirm("Reset all of today's applications?")) {
+    data[todayKey()] = { sites: {}, extra: 0 };
+    save(); renderAll();
+  }
+};
+$("targetInput").onchange = e => {
+  const v = parseInt(e.target.value, 10);
+  if (v > 0) { target = v; save(); renderAll(); }
+};
+$("search").oninput = e => { query = e.target.value; renderList(); };
+
+// Roll over to a new day cleanly if the tab has been open past midnight
+setInterval(() => renderScoreboard(), 60 * 1000);
+
+renderChips();
+renderAll();
+</script>
+</body>
+</html>
