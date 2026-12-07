@@ -2,417 +2,619 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>100-a-Day — Remote Application Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>100-a-Day</title>
 <style>
-  :root {
-    --bg: #0f1117;
-    --panel: #171a23;
-    --panel2: #1e2230;
-    --border: #2a2f40;
-    --text: #e8eaf2;
-    --muted: #8b90a3;
-    --green: #2ecc71;
-    --green-dim: #1d5c3a;
-    --blue: #4f8cff;
-    --red: #ff5d5d;
-    --amber: #ffb84f;
+  :root{
+    --bg:#0a0c0f;
+    --panel:#0f1216;
+    --line:#2a3138;
+    --line-bright:#4a5560;
+    --txt:#e8edf2;
+    --txt-dim:#7d8a96;
+    --accent:#e8edf2;
+    --glow:#9fe8ff;
+    --danger:#c0392b;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    min-height: 100vh; padding: 24px 16px 80px;
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--txt);
+    font-family:"SF Mono","JetBrains Mono","Consolas",monospace;
+    letter-spacing:0.02em;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+    position:relative;
   }
-  .wrap { max-width: 900px; margin: 0 auto; }
-  header h1 { font-size: 1.6rem; letter-spacing: -0.5px; }
-  header .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+  /* subtle HUD grid */
+  body::before{
+    content:"";
+    position:fixed;inset:0;
+    background-image:
+      linear-gradient(rgba(159,232,255,0.025) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(159,232,255,0.025) 1px,transparent 1px);
+    background-size:40px 40px;
+    pointer-events:none;z-index:0;
+  }
+  /* corner brackets */
+  .hud-corner{position:fixed;width:26px;height:26px;border-color:var(--line-bright);z-index:2;pointer-events:none;}
+  .hud-corner.tl{top:10px;left:10px;border-top:1px solid;border-left:1px solid;}
+  .hud-corner.tr{top:10px;right:10px;border-top:1px solid;border-right:1px solid;}
+  .hud-corner.bl{bottom:10px;left:10px;border-bottom:1px solid;border-left:1px solid;}
+  .hud-corner.br{bottom:10px;right:10px;border-bottom:1px solid;border-right:1px solid;}
 
-  .card {
-    background: var(--panel); border: 1px solid var(--border);
-    border-radius: 14px; padding: 20px; margin-top: 18px;
+  .app{
+    position:relative;z-index:1;
+    max-width:760px;margin:0 auto;
+    padding:44px 18px 80px;
+    min-height:100%;
+    display:flex;flex-direction:column;
   }
 
-  .scoreboard { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-  .big-count { font-size: 3rem; font-weight: 800; line-height: 1; }
-  .big-count small { font-size: 1.2rem; color: var(--muted); font-weight: 600; }
-  .target-edit { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; }
-  .target-edit input {
-    width: 70px; background: var(--panel2); border: 1px solid var(--border);
-    color: var(--text); border-radius: 8px; padding: 6px 8px; font-size: 0.95rem; text-align: center;
+  /* header */
+  header{margin-bottom:22px;}
+  .kicker{
+    font-size:10px;letter-spacing:0.35em;color:var(--txt-dim);
+    text-transform:uppercase;margin-bottom:6px;
   }
-  .msg { font-size: 0.95rem; margin-top: 10px; min-height: 1.3em; }
-  .msg.ok { color: var(--green); font-weight: 700; }
-  .msg.close { color: var(--amber); }
+  h1{
+    font-size:clamp(26px,7vw,42px);
+    font-weight:600;letter-spacing:0.14em;
+    color:var(--txt);line-height:1;
+    text-transform:uppercase;
+  }
+  h1 .cursor{
+    display:inline-block;width:0.55em;height:0.9em;
+    background:var(--glow);
+    margin-left:6px;vertical-align:baseline;
+    animation:blink 1.1s steps(1) infinite;
+    opacity:0.85;
+  }
+  @keyframes blink{50%{opacity:0;}}
+  .date{
+    margin-top:10px;font-size:12px;color:var(--txt-dim);
+    letter-spacing:0.12em;text-transform:uppercase;
+  }
+  .date::before{content:"[ ";color:var(--line-bright);}
+  .date::after{content:" ]";color:var(--line-bright);}
 
-  .bar-outer {
-    height: 14px; background: var(--panel2); border-radius: 999px;
-    margin-top: 14px; overflow: hidden; border: 1px solid var(--border);
+  /* progress panel */
+  .progress-panel{
+    border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(159,232,255,0.03),transparent);
+    padding:16px 16px 14px;
+    margin-bottom:18px;
+    position:relative;
   }
-  .bar-inner { height: 100%; width: 0%; background: var(--blue); border-radius: 999px; transition: width .3s ease; }
-  .bar-inner.done { background: var(--green); }
+  .progress-panel::before,.progress-panel::after{
+    content:"";position:absolute;width:8px;height:8px;
+    border-color:var(--glow);border-style:solid;
+  }
+  .progress-panel::before{top:-1px;left:-1px;border-width:1px 0 0 1px;}
+  .progress-panel::after{bottom:-1px;right:-1px;border-width:0 1px 1px 0;}
 
-  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-  button {
-    font: inherit; cursor: pointer; border-radius: 10px; padding: 9px 16px;
-    border: 1px solid var(--border); background: var(--panel2); color: var(--text);
-    transition: background .15s;
+  .progress-top{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    margin-bottom:10px;
   }
-  button:hover { background: #262b3c; }
-  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700; }
-  button.primary:hover { background: #3f7ae6; }
-  button.danger { color: var(--red); border-color: #4a2a2a; }
+  .progress-label{
+    font-size:10px;letter-spacing:0.3em;color:var(--txt-dim);
+    text-transform:uppercase;
+  }
+  .counter{
+    font-size:clamp(22px,6vw,30px);font-weight:600;
+    letter-spacing:0.06em;color:var(--txt);
+    line-height:1;
+  }
+  .counter .done{color:var(--glow);}
+  .counter .sep{color:var(--line-bright);margin:0 4px;}
+  .counter .total{color:var(--txt-dim);font-size:0.7em;}
 
-  .history { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
-  .day {
-    flex: 1; min-width: 80px; text-align: center; background: var(--panel2);
-    border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px;
+  .bar-track{
+    height:10px;background:#07090b;
+    border:1px solid var(--line);
+    position:relative;overflow:hidden;
   }
-  .day .d-count { font-weight: 800; font-size: 1.05rem; }
-  .day .d-label { color: var(--muted); font-size: 0.7rem; margin-top: 2px; }
-  .day.hit { border-color: var(--green); }
-  .day.hit .d-count { color: var(--green); }
-  .day.today { border-color: var(--blue); }
+  .bar-fill{
+    height:100%;width:0%;
+    background:linear-gradient(90deg,rgba(159,232,255,0.4),var(--glow));
+    box-shadow:0 0 12px rgba(159,232,255,0.6);
+    transition:width 0.35s cubic-bezier(.2,.8,.2,1);
+    position:relative;
+  }
+  .bar-fill::after{
+    content:"";position:absolute;right:0;top:0;bottom:0;width:2px;
+    background:#fff;box-shadow:0 0 8px #fff;
+  }
+  .bar-track .ticks{
+    position:absolute;inset:0;pointer-events:none;
+    background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),rgba(255,255,255,0.06) calc(10% - 1px),rgba(255,255,255,0.06) 10%);
+  }
 
-  .controls { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
-  .controls input[type="text"] {
-    flex: 1; min-width: 220px; background: var(--panel2); border: 1px solid var(--border);
-    color: var(--text); border-radius: 10px; padding: 10px 14px; font-size: 0.95rem;
+  /* tabs */
+  .tabs{
+    display:flex;gap:0;
+    border-bottom:1px solid var(--line);
+    margin-bottom:14px;
+    overflow-x:auto;
+    scrollbar-width:none;
   }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
-  .chip {
-    font-size: 0.78rem; padding: 5px 12px; border-radius: 999px;
-    border: 1px solid var(--border); background: var(--panel2); color: var(--muted); cursor: pointer;
+  .tabs::-webkit-scrollbar{display:none;}
+  .tab{
+    flex:0 0 auto;
+    background:none;border:none;color:var(--txt-dim);
+    font-family:inherit;font-size:10px;letter-spacing:0.16em;
+    text-transform:uppercase;
+    padding:10px 12px;cursor:pointer;
+    border-bottom:2px solid transparent;
+    position:relative;white-space:nowrap;
+    transition:color 0.15s;
   }
-  .chip.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .tab:hover{color:var(--txt);}
+  .tab.active{color:var(--txt);border-bottom-color:var(--glow);}
+  .tab .count{color:var(--txt-dim);font-size:9px;margin-left:5px;}
 
-  .cat-title {
-    margin: 22px 0 10px; font-size: 0.85rem; text-transform: uppercase;
-    letter-spacing: 1px; color: var(--muted); font-weight: 700;
+  /* checklist */
+  .panel{flex:1;}
+  .group-title{
+    font-size:10px;letter-spacing:0.28em;text-transform:uppercase;
+    color:var(--txt-dim);margin-bottom:10px;
+    display:flex;justify-content:space-between;align-items:center;
   }
-  .site {
-    display: flex; align-items: center; gap: 12px; padding: 12px 14px;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px;
+  .group-title::after{
+    content:"";flex:1;height:1px;background:var(--line);margin-left:12px;
   }
-  .site.applied { border-color: var(--green-dim); background: #14201a; }
-  .site .info { flex: 1; min-width: 0; }
-  .site .name { font-weight: 700; font-size: 0.98rem; color: var(--text); text-decoration: none; }
-  .site .name:hover { text-decoration: underline; color: var(--blue); }
-  .site .meta { color: var(--muted); font-size: 0.78rem; margin-top: 2px; }
-  .toggle {
-    min-width: 132px; text-align: center; font-weight: 700; font-size: 0.85rem;
-    border-radius: 999px; padding: 8px 14px;
+  .list{display:flex;flex-direction:column;gap:1px;}
+  .item{
+    display:flex;align-items:center;gap:12px;
+    padding:13px 12px;
+    background:var(--panel);
+    border:1px solid transparent;
+    border-left:2px solid var(--line);
+    cursor:pointer;
+    position:relative;
+    transition:background 0.15s,border-color 0.15s;
+    user-select:none;
   }
-  .toggle.not { color: var(--muted); }
-  .toggle.applied { background: var(--green); border-color: var(--green); color: #08130c; }
-  .empty { color: var(--muted); text-align: center; padding: 30px; }
-  footer { color: var(--muted); font-size: 0.78rem; margin-top: 30px; text-align: center; line-height: 1.6; }
-  footer a { color: var(--muted); }
+  .item:hover{background:#131820;border-left-color:var(--line-bright);}
+  .item.checked{border-left-color:var(--glow);background:rgba(159,232,255,0.04);}
+
+  .check{
+    flex:0 0 18px;width:18px;height:18px;
+    border:1px solid var(--line-bright);
+    display:flex;align-items:center;justify-content:center;
+    position:relative;
+    transition:all 0.15s;
+  }
+  .item.checked .check{border-color:var(--glow);background:var(--glow);}
+  .check::after{
+    content:"";width:7px;height:7px;
+    background:var(--bg);
+    transform:scale(0);transition:transform 0.15s;
+  }
+  .item.checked .check::after{transform:scale(1);}
+
+  .item-body{flex:1;min-width:0;}
+  .item-name{
+    font-size:13px;color:var(--txt);letter-spacing:0.04em;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  }
+  .item.checked .item-name{color:var(--txt-dim);}
+  .item-desc{
+    font-size:10.5px;color:var(--txt-dim);margin-top:3px;
+    letter-spacing:0.02em;line-height:1.35;
+  }
+
+  .add-btn{
+    flex:0 0 auto;
+    width:30px;height:30px;
+    background:none;border:1px solid var(--line);
+    color:var(--txt-dim);font-family:inherit;
+    font-size:16px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:all 0.15s;
+  }
+  .add-btn:hover,.add-btn:active{
+    border-color:var(--glow);color:var(--glow);
+    box-shadow:0 0 8px rgba(159,232,255,0.3);
+  }
+  .add-btn:active{transform:scale(0.92);}
+
+  /* per-board tally */
+  .tally{
+    font-size:9px;color:var(--glow);letter-spacing:0.1em;
+    padding:1px 5px;border:1px solid rgba(159,232,255,0.4);
+    min-width:22px;text-align:center;
+    opacity:0;transition:opacity 0.15s;
+  }
+  .tally.show{opacity:1;}
+
+  /* footer / reset */
+  footer{
+    margin-top:26px;display:flex;justify-content:space-between;
+    align-items:center;gap:12px;flex-wrap:wrap;
+  }
+  .reset-btn{
+    background:none;border:1px solid var(--line);
+    color:var(--txt-dim);font-family:inherit;
+    font-size:10px;letter-spacing:0.18em;text-transform:uppercase;
+    padding:9px 16px;cursor:pointer;transition:all 0.15s;
+  }
+  .reset-btn:hover,.reset-btn:active{
+    border-color:var(--danger);color:var(--danger);
+  }
+  .status{
+    font-size:9px;letter-spacing:0.2em;text-transform:uppercase;
+    color:var(--txt-dim);
+  }
+  .status .dot{
+    display:inline-block;width:6px;height:6px;border-radius:50%;
+    background:var(--glow);margin-right:6px;
+    box-shadow:0 0 6px var(--glow);
+    animation:pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse{50%{opacity:0.3;}}
+
+  /* glitch flicker on load */
+  .app{animation:glitchIn 0.5s steps(2) 1;}
+  @keyframes glitchIn{
+    0%{opacity:0;transform:translateX(-3px);}
+    50%{opacity:1;transform:translateX(2px);}
+    100%{opacity:1;transform:none;}
+  }
+
+  /* toast */
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:#131820;border:1px solid var(--glow);
+    color:var(--glow);font-size:10px;letter-spacing:0.15em;
+    text-transform:uppercase;padding:8px 16px;
+    opacity:0;pointer-events:none;transition:all 0.25s;z-index:10;
+    box-shadow:0 0 20px rgba(159,232,255,0.2);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* mobile tweaks */
+  @media (max-width:480px){
+    .app{padding:38px 12px 70px;}
+    .hud-corner{width:18px;height:18px;}
+    .hud-corner.tl{top:6px;left:6px;}
+    .hud-corner.tr{top:6px;right:6px;}
+    .hud-corner.bl{bottom:6px;left:6px;}
+    .hud-corner.br{bottom:6px;right:6px;}
+    .item{padding:12px 10px;gap:10px;}
+    .item-name{font-size:12.5px;}
+    .add-btn{width:34px;height:34px;}
+    .tab{padding:9px 9px;font-size:9px;letter-spacing:0.12em;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important;}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="hud-corner tl"></div>
+<div class="hud-corner tr"></div>
+<div class="hud-corner bl"></div>
+<div class="hud-corner br"></div>
+
+<div class="app">
   <header>
-    <h1>🎯 100-a-Day</h1>
-    <div class="sub" id="todayLabel"></div>
+    <div class="kicker">Assassin // Daily Protocol</div>
+    <h1>100-a-Day<span class="cursor"></span></h1>
+    <div class="date" id="dateLabel">Loading…</div>
   </header>
 
-  <section class="card">
-    <div class="scoreboard">
-      <div class="big-count"><span id="count">0</span> <small id="targetLabel">/ 100</small></div>
-      <div class="target-edit">
-        Daily target:
-        <input type="number" id="targetInput" min="1" max="999" value="100">
+  <section class="progress-panel" aria-label="Application progress">
+    <div class="progress-top">
+      <div class="progress-label">Applications logged</div>
+      <div class="counter">
+        <span class="done" id="countDone">0</span><span class="sep">/</span><span class="total">100</span>
       </div>
     </div>
-    <div class="bar-outer"><div class="bar-inner" id="bar"></div></div>
-    <div class="msg" id="msg"></div>
-    <div class="actions">
-      <button class="primary" id="quickAdd">+ Log an application (no site)</button>
-      <button class="danger" id="resetToday">Reset today</button>
+    <div class="bar-track">
+      <div class="bar-fill" id="barFill"></div>
+      <div class="ticks"></div>
     </div>
-    <div class="history" id="history"></div>
   </section>
 
-  <div class="controls">
-    <input type="text" id="search" placeholder="Search sites…">
-  </div>
-  <div class="chips" id="chips"></div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
 
-  <div id="list"></div>
+  <main class="panel">
+    <div class="group-title" id="groupTitle"></div>
+    <div class="list" id="list"></div>
+  </main>
 
   <footer>
-    Progress is saved in this browser (localStorage) per calendar day.<br>
-    Only count real, submitted applications — quality beats quantity.
+    <button class="reset-btn" id="resetBtn">↺ Reset Day</button>
+    <div class="status"><span class="dot"></span><span id="statusTxt">Session active</span></div>
   </footer>
 </div>
 
+<div class="toast" id="toast"></div>
+
 <script>
-const SITES = [
-  // ---- Global remote job boards ----
-  { name: "Remote OK", url: "https://remoteok.com", cat: "Global remote job boards", note: "Worldwide, tech-heavy" },
-  { name: "We Work Remotely", url: "https://weworkremotely.com", cat: "Global remote job boards", note: "Worldwide, largest remote board" },
-  { name: "Remotive", url: "https://remotive.com", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "Working Nomads", url: "https://www.workingnomads.com", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "Remote.co", url: "https://remote.co", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "JustRemote", url: "https://justremote.co", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "Jobspresso", url: "https://jobspresso.co", cat: "Global remote job boards", note: "Hand-curated listings" },
-  { name: "Virtual Vocations", url: "https://www.virtualvocations.com", cat: "Global remote job boards", note: "US-leaning but worldwide listings" },
-  { name: "Dynamite Jobs", url: "https://dynamitejobs.com", cat: "Global remote job boards", note: "Remote-first companies" },
-  { name: "NoDesk", url: "https://nodesk.co", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "Pangian", url: "https://pangian.com", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "Himalayas", url: "https://himalayas.app", cat: "Global remote job boards", note: "Worldwide, shows time-zone overlap" },
-  { name: "Wellfound", url: "https://wellfound.com", cat: "Global remote job boards", note: "Startup roles, formerly AngelList" },
-  { name: "Remote Work Hub", url: "https://remoteworkhub.com", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "DailyRemote", url: "https://dailyremote.com", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "Remoters", url: "https://remoters.net", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "RemoteHub", url: "https://www.remotehub.com", cat: "Global remote job boards", note: "Worldwide + profile matching" },
-  { name: "Skip the Drive", url: "https://www.skipthedrive.com", cat: "Global remote job boards", note: "Worldwide" },
-  { name: "4 Day Week", url: "https://4dayweek.io", cat: "Global remote job boards", note: "Short-week remote companies" },
-  { name: "Landing.jobs", url: "https://landing.jobs", cat: "Global remote job boards", note: "Tech, Europe/remote" },
-  { name: "EU-Startups Job Board", url: "https://jobs.eu-startups.com", cat: "Global remote job boards", note: "European startups, many remote" },
-  { name: "Built In (Remote)", url: "https://builtin.com/jobs/remote", cat: "Global remote job boards", note: "Filter Remote" },
+(function(){
+  "use strict";
 
-  // ---- South Africa job boards (filter for "remote") ----
-  { name: "Careers24", url: "https://www.careers24.com", cat: "South Africa job boards", note: "Search 'remote'" },
-  { name: "Pnet", url: "https://www.pnet.co.za", cat: "South Africa job boards", note: "Large SA board, remote filter" },
-  { name: "CareerJunction", url: "https://www.careerjunction.co.za", cat: "South Africa job boards", note: "SA recruitment data" },
-  { name: "Indeed South Africa", url: "https://za.indeed.com", cat: "South Africa job boards", note: "Search 'remote' + location" },
-  { name: "Careers Portal", url: "https://careersportal.co.za", cat: "South Africa job boards", note: "SA + learnerships" },
-  { name: "Job Mail", url: "https://www.jobmail.co.za", cat: "South Africa job boards", note: "Search 'remote'" },
-  { name: "CareerWeb", url: "https://www.careerweb.co.za", cat: "South Africa job boards", note: "SA recruitment" },
-  { name: "Jobs.co.za", url: "https://www.jobs.co.za", cat: "South Africa job boards", note: "Search 'remote'" },
-  { name: "OfferZen", url: "https://www.offerzen.com", cat: "South Africa job boards", note: "SA tech talent marketplace, many remote-EU roles" },
-  { name: "Giraffe", url: "https://giraffe.co.za", cat: "South Africa job boards", note: "Mobile-first SA job matching" },
-  { name: "Youth Village", url: "https://www.youthvillage.co.za", cat: "South Africa job boards", note: "Entry-level + internships" },
-  { name: "Adzuna South Africa", url: "https://www.adzuna.co.za", cat: "South Africa job boards", note: "Aggregator, remote filter" },
-  { name: "Talent.com (SA)", url: "https://www.talent.com", cat: "South Africa job boards", note: "Aggregator, set location to South Africa" },
-  { name: "Jooble South Africa", url: "https://za.jooble.org", cat: "South Africa job boards", note: "Aggregator, search 'remote'" },
-  { name: "Careerjet South Africa", url: "https://www.careerjet.co.za", cat: "South Africa job boards", note: "Aggregator, search 'remote'" },
-  { name: "LinkedIn Jobs", url: "https://www.linkedin.com/jobs", cat: "South Africa job boards", note: "Filter: Remote + South Africa" },
-  { name: "Glassdoor", url: "https://www.glassdoor.com", cat: "South Africa job boards", note: "Remote filter + company reviews" },
-  { name: "Google Jobs", url: "https://www.google.com/search?q=remote+jobs+south+africa", cat: "South Africa job boards", note: "Aggregates everything above" },
+  /* ---------- DATA: real boards grouped by category ---------- */
+  var GROUPS = [
+    {
+      name: "SA Boards",
+      items: [
+        {name:"Pnet", desc:"Large SA board, remote filter"},
+        {name:"OfferZen", desc:"SA tech talent marketplace, many remote-EU roles"},
+        {name:"Giraffe", desc:"Mobile-first SA job matching"}
+      ]
+    },
+    {
+      name: "Freelance",
+      items: [
+        {name:"Upwork", desc:"Largest freelance marketplace, open to SA"},
+        {name:"Toptal", desc:"Screened top-3% talent, worldwide"},
+        {name:"Arc.dev", desc:"Remote dev jobs, vetted + direct"},
+        {name:"Gun.io", desc:"Vetted freelance developers"},
+        {name:"Turing", desc:"Remote dev tests + placement"},
+        {name:"Andela", desc:"African talent, global clients"},
+        {name:"Crossover", desc:"Full-time remote, hires South Africans often"},
+        {name:"X-Team", desc:"Remote dev teams, worldwide"},
+        {name:"Contra", desc:"Commission-free freelance"}
+      ]
+    },
+    {
+      name: "Remote-First",
+      items: [
+        {name:"GitLab", desc:"All-remote, hires worldwide"},
+        {name:"Zapier", desc:"Remote-first (Americas/EMEA)"},
+        {name:"Doist", desc:"Fully remote, worldwide"},
+        {name:"Toggl", desc:"Fully remote, worldwide"},
+        {name:"Kinsta", desc:"Fully remote hosting company"},
+        {name:"Mozilla", desc:"Remote-friendly, multiple regions"},
+        {name:"Superside", desc:"Design-as-a-service, actively hires South Africans"},
+        {name:"Kraken", desc:"Crypto exchange, remote worldwide"},
+        {name:"Deel", desc:"Fully remote, hires worldwide"}
+      ]
+    },
+    {
+      name: "AI & Tasks",
+      items: [
+        {name:"Appen", desc:"Data/AI projects, SA projects available"},
+        {name:"uTest", desc:"Paid QA/testing projects"},
+        {name:"Preply", desc:"Teach any subject/language"},
+        {name:"italki", desc:"Teach English or other languages"},
+        {name:"Cambly", desc:"Casual English conversation tutoring"}
+      ]
+    },
+    {
+      name: "Writing & Voice",
+      items: [
+        {name:"Gengo", desc:"Translation, take a test to join"},
+        {name:"ProZ", desc:"Translation marketplace"}
+      ]
+    }
+  ];
 
-  // ---- Freelance & talent marketplaces ----
-  { name: "Upwork", url: "https://www.upwork.com", cat: "Freelance marketplaces", note: "Largest freelance marketplace, open to SA" },
-  { name: "Fiverr", url: "https://www.fiverr.com", cat: "Freelance marketplaces", note: "Gig-based, open to SA" },
-  { name: "Freelancer.com", url: "https://www.freelancer.com", cat: "Freelance marketplaces", note: "Open to SA" },
-  { name: "PeoplePerHour", url: "https://www.peopleperhour.com", cat: "Freelance marketplaces", note: "UK-based, worldwide" },
-  { name: "Guru", url: "https://www.guru.com", cat: "Freelance marketplaces", note: "Worldwide" },
-  { name: "Toptal", url: "https://www.toptal.com", cat: "Freelance marketplaces", note: "Screened top-3% talent, worldwide" },
-  { name: "Arc.dev", url: "https://arc.dev", cat: "Freelance marketplaces", note: "Remote dev jobs, vetted + direct" },
-  { name: "Gun.io", url: "https://www.gun.io", cat: "Freelance marketplaces", note: "Vetted freelance developers" },
-  { name: "Lemon.io", url: "https://lemon.io", cat: "Freelance marketplaces", note: "Vetted devs for startups" },
-  { name: "Turing", url: "https://www.turing.com", cat: "Freelance marketplaces", note: "Remote dev tests + placement" },
-  { name: "Andela", url: "https://andela.com", cat: "Freelance marketplaces", note: "African talent, global clients" },
-  { name: "Crossover", url: "https://www.crossover.com", cat: "Freelance marketplaces", note: "Full-time remote, hires South Africans often" },
-  { name: "X-Team", url: "https://x-team.com", cat: "Freelance marketplaces", note: "Remote dev teams, worldwide" },
-  { name: "Somewhere", url: "https://somewhere.com", cat: "Freelance marketplaces", note: "Places offshore talent incl. SA" },
-  { name: "Contra", url: "https://contra.com", cat: "Freelance marketplaces", note: "Commission-free freelance" },
-  { name: "Braintrust", url: "https://www.usebraintrust.com", cat: "Freelance marketplaces", note: "User-owned talent network" },
-  { name: "Codeable", url: "https://codeable.io", cat: "Freelance marketplaces", note: "WordPress experts only" },
-  { name: "99designs", url: "https://99designs.com", cat: "Freelance marketplaces", note: "Designers" },
+  var TARGET = 100;
+  var STORE_KEY = "hundredADay.v1";
 
-  // ---- Remote-first companies (apply on careers page) ----
-  { name: "Automattic", url: "https://automattic.com/work-with-us", cat: "Remote-first companies", note: "Fully distributed, hires worldwide" },
-  { name: "GitLab", url: "https://about.gitlab.com/jobs", cat: "Remote-first companies", note: "All-remote, hires worldwide" },
-  { name: "Zapier", url: "https://zapier.com/jobs", cat: "Remote-first companies", note: "Remote-first (Americas/EMEA)" },
-  { name: "Doist", url: "https://doist.com/careers", cat: "Remote-first companies", note: "Fully remote, worldwide" },
-  { name: "Buffer", url: "https://buffer.com/journey", cat: "Remote-first companies", note: "Fully remote" },
-  { name: "Toggl", url: "https://toggl.com/jobs", cat: "Remote-first companies", note: "Fully remote, worldwide" },
-  { name: "Canonical (Ubuntu)", url: "https://canonical.com/careers", cat: "Remote-first companies", note: "Home-based worldwide, hires in SA" },
-  { name: "Kinsta", url: "https://kinsta.com/careers", cat: "Remote-first companies", note: "Fully remote hosting company" },
-  { name: "Contentsquare (Hotjar)", url: "https://www.contentsquare.com/careers", cat: "Remote-first companies", note: "Remote-first in EMEA" },
-  { name: "Ghost", url: "https://ghost.org/careers", cat: "Remote-first companies", note: "Fully remote" },
-  { name: "DuckDuckGo", url: "https://duckduckgo.com/hiring", cat: "Remote-first companies", note: "Location-flexible" },
-  { name: "Wikimedia Foundation", url: "https://wikimediafoundation.org/careers", cat: "Remote-first companies", note: "Distributed, worldwide" },
-  { name: "Mozilla", url: "https://www.mozilla.org/careers", cat: "Remote-first companies", note: "Remote-friendly, multiple regions" },
-  { name: "Superside", url: "https://www.superside.com/careers", cat: "Remote-first companies", note: "Design-as-a-service, actively hires South Africans" },
-  { name: "Kraken", url: "https://www.kraken.com/careers", cat: "Remote-first companies", note: "Crypto exchange, remote worldwide" },
-  { name: "Binance", url: "https://www.binance.com/en/careers", cat: "Remote-first companies", note: "Crypto, many remote roles" },
-  { name: "Deel", url: "https://www.deel.com/careers", cat: "Remote-first companies", note: "Fully remote, hires worldwide" },
-  { name: "SafetyWing", url: "https://safetywing.com/careers", cat: "Remote-first companies", note: "Nomad insurance, fully remote" },
-  { name: "TestGorilla", url: "https://www.testgorilla.com/careers", cat: "Remote-first companies", note: "Fully remote, worldwide incl. Africa" },
-  { name: "Time Doctor", url: "https://www.timedoctor.com/careers", cat: "Remote-first companies", note: "Fully remote, SA team members" },
+  /* ---------- STATE ---------- */
+  var state = {
+    date: todayKey(),
+    activeGroup: 0,
+    checks: {},   // boardName -> bool (checked once)
+    tallies: {}   // boardName -> count of applications logged
+  };
 
-  // ---- AI, microtasks & paid studies ----
-  { name: "Appen", url: "https://www.appen.com", cat: "AI, microtasks & paid studies", note: "Data/AI projects, SA projects available" },
-  { name: "TELUS Digital AI", url: "https://www.telusdigital.com", cat: "AI, microtasks & paid studies", note: "Crowdsourcing/rating projects" },
-  { name: "Outlier", url: "https://outlier.ai", cat: "AI, microtasks & paid studies", note: "AI training, pays in USD" },
-  { name: "Remotasks", url: "https://www.remotasks.com", cat: "AI, microtasks & paid studies", note: "AI labelling, open to SA" },
-  { name: "Clickworker", url: "https://www.clickworker.com", cat: "AI, microtasks & paid studies", note: "Microtasks, worldwide" },
-  { name: "Prolific", url: "https://www.prolific.com", cat: "AI, microtasks & paid studies", note: "Paid academic studies" },
-  { name: "UserTesting", url: "https://www.usertesting.com/get-paid-to-test", cat: "AI, microtasks & paid studies", note: "Paid website/app testing" },
-  { name: "Userlytics", url: "https://www.userlytics.com", cat: "AI, microtasks & paid studies", note: "Paid usability tests" },
-  { name: "uTest", url: "https://www.utest.com", cat: "AI, microtasks & paid studies", note: "Paid QA/testing projects" },
-  { name: "Respondent", url: "https://www.respondent.io", cat: "AI, microtasks & paid studies", note: "High-paying research interviews" },
-
-  // ---- Online tutoring & teaching ----
-  { name: "Preply", url: "https://preply.com", cat: "Online tutoring & teaching", note: "Teach any subject/language" },
-  { name: "italki", url: "https://www.italki.com", cat: "Online tutoring & teaching", note: "Teach English or other languages" },
-  { name: "Cambly", url: "https://www.cambly.com", cat: "Online tutoring & teaching", note: "Casual English conversation tutoring" },
-  { name: "Skooli", url: "https://www.skooli.com", cat: "Online tutoring & teaching", note: "Academic tutoring" },
-  { name: "AmazingTalker", url: "https://en.amazingtalker.com", cat: "Online tutoring & teaching", note: "Language tutoring, set your rate" },
-  { name: "Superprof South Africa", url: "https://www.superprof.co.za", cat: "Online tutoring & teaching", note: "Online or in-person tutoring" },
-  { name: "Teach Away", url: "https://www.teachaway.com", cat: "Online tutoring & teaching", note: "Online teaching jobs board" },
-
-  // ---- Writing, translation & voice ----
-  { name: "ProBlogger Job Board", url: "https://problogger.com/jobs", cat: "Writing, translation & voice", note: "Blogging/writing gigs, worldwide" },
-  { name: "Gengo", url: "https://gengo.com", cat: "Writing, translation & voice", note: "Translation, take a test to join" },
-  { name: "Unbabel", url: "https://www.unbabel.com", cat: "Writing, translation & voice", note: "AI-assisted translation" },
-  { name: "ProZ", url: "https://www.proz.com", cat: "Writing, translation & voice", note: "Translation marketplace" },
-  { name: "Voice123", url: "https://voice123.com", cat: "Writing, translation & voice", note: "Paid voice-over work" }
-];
-
-const TARGET_KEY = "hundredaday.target";
-const DATA_KEY = "hundredaday.data";
-const CATS = [...new Set(SITES.map(s => s.cat))];
-
-let target = parseInt(localStorage.getItem(TARGET_KEY), 10) || 100;
-let data = {};
-try { data = JSON.parse(localStorage.getItem(DATA_KEY)) || {}; } catch (e) { data = {}; }
-let activeCat = "All";
-let query = "";
-
-function todayKey() {
-  const d = new Date();
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-}
-function dayData(key) {
-  if (!data[key]) data[key] = { sites: {}, extra: 0 };
-  return data[key];
-}
-function save() {
-  localStorage.setItem(DATA_KEY, JSON.stringify(data));
-  localStorage.setItem(TARGET_KEY, String(target));
-}
-function isApplied(siteName) { return !!dayData(todayKey()).sites[siteName]; }
-function todayCount() {
-  const d = dayData(todayKey());
-  return Object.keys(d.sites).length + d.extra;
-}
-
-const $ = id => document.getElementById(id);
-
-function renderScoreboard() {
-  const count = todayCount();
-  $("count").textContent = count;
-  $("targetLabel").textContent = "/ " + target;
-  $("targetInput").value = target;
-  const pct = Math.min(100, Math.round((count / target) * 100));
-  const bar = $("bar");
-  bar.style.width = pct + "%";
-  bar.classList.toggle("done", count >= target);
-  const msg = $("msg");
-  if (count >= target) {
-    msg.className = "msg ok";
-    msg.textContent = "🎉 Target smashed! " + count + " applications submitted today. Go rest.";
-  } else if (count >= target * 0.75) {
-    msg.className = "msg close";
-    msg.textContent = (target - count) + " to go — you're in the final stretch!";
-  } else {
-    msg.className = "msg";
-    msg.textContent = (target - count) + " more applications to hit today's target of " + target + ".";
+  function todayKey(){
+    var d = new Date();
+    return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
   }
-  $("todayLabel").textContent = new Date().toLocaleDateString("en-ZA", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-}
+  function pad(n){return n<10?"0"+n:n;}
 
-function renderHistory() {
-  const hist = $("history");
-  hist.innerHTML = "";
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    const entry = data[key];
-    const c = entry ? Object.keys(entry.sites).length + entry.extra : 0;
-    const div = document.createElement("div");
-    div.className = "day" + (c >= target && c > 0 ? " hit" : "") + (i === 0 ? " today" : "");
-    div.innerHTML = '<div class="d-count">' + c + '</div><div class="d-label">' +
-      (i === 0 ? "Today" : d.toLocaleDateString("en-ZA", { weekday: "short" })) + "</div>";
-    hist.appendChild(div);
+  function load(){
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      if(!raw) return;
+      var saved = JSON.parse(raw);
+      if(saved.date !== state.date){
+        // new day -> auto reset (option C)
+        state.checks = {};
+        state.tallies = {};
+        state.date = state.date;
+      }else{
+        state.checks = saved.checks || {};
+        state.tallies = saved.tallies || {};
+      }
+    }catch(e){/* ignore corrupt */}
   }
-}
+  function save(){
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        date: state.date,
+        checks: state.checks,
+        tallies: state.tallies
+      }));
+    }catch(e){}
+  }
 
-function renderChips() {
-  const chips = $("chips");
-  chips.innerHTML = "";
-  ["All", ...CATS].forEach(cat => {
-    const b = document.createElement("button");
-    b.className = "chip" + (cat === activeCat ? " active" : "");
-    b.textContent = cat === "All" ? "All (" + SITES.length + ")" : cat;
-    b.onclick = () => { activeCat = cat; renderChips(); renderList(); };
-    chips.appendChild(b);
-  });
-}
+  /* ---------- DERIVED ---------- */
+  function totalLogged(){
+    var t = 0;
+    for(var k in state.tallies){ t += state.tallies[k] || 0; }
+    return t;
+  }
 
-function renderList() {
-  const list = $("list");
-  list.innerHTML = "";
-  const q = query.toLowerCase();
-  let shown = 0;
-  CATS.forEach(cat => {
-    if (activeCat !== "All" && activeCat !== cat) return;
-    const sites = SITES.filter(s =>
-      s.cat === cat &&
-      (!q || s.name.toLowerCase().includes(q) || s.note.toLowerCase().includes(q))
-    );
-    if (!sites.length) return;
-    const title = document.createElement("div");
-    title.className = "cat-title";
-    title.textContent = cat;
-    list.appendChild(title);
-    sites.forEach(site => {
-      shown++;
-      const applied = isApplied(site.name);
-      const row = document.createElement("div");
-      row.className = "site" + (applied ? " applied" : "");
-      const info = document.createElement("div");
-      info.className = "info";
-      info.innerHTML = '<a class="name" href="' + site.url + '" target="_blank" rel="noopener">' +
-        site.name + '</a><div class="meta">' + site.note + "</div>";
-      const btn = document.createElement("button");
-      btn.className = "toggle " + (applied ? "applied" : "not");
-      btn.textContent = applied ? "✔ Applied today" : "Not applied";
-      btn.onclick = () => {
-        const d = dayData(todayKey());
-        if (d.sites[site.name]) delete d.sites[site.name];
-        else d.sites[site.name] = true;
-        save(); renderAll();
-      };
-      row.appendChild(info);
-      row.appendChild(btn);
-      list.appendChild(row);
+  /* ---------- RENDER ---------- */
+  var els = {
+    date: document.getElementById("dateLabel"),
+    countDone: document.getElementById("countDone"),
+    barFill: document.getElementById("barFill"),
+    tabs: document.getElementById("tabs"),
+    groupTitle: document.getElementById("groupTitle"),
+    list: document.getElementById("list"),
+    resetBtn: document.getElementById("resetBtn"),
+    statusTxt: document.getElementById("statusTxt"),
+    toast: document.getElementById("toast")
+  };
+
+  function renderDate(){
+    var d = new Date();
+    var opts = {weekday:"long", day:"numeric", month:"long", year:"numeric"};
+    els.date.textContent = d.toLocaleDateString("en-GB", opts);
+  }
+
+  function renderProgress(){
+    var done = totalLogged();
+    els.countDone.textContent = Math.min(done, TARGET);
+    var pct = Math.min(100, (done / TARGET) * 100);
+    els.barFill.style.width = pct + "%";
+    if(done >= TARGET){
+      els.statusTxt.textContent = "Target reached";
+    }else{
+      els.statusTxt.textContent = (TARGET - done) + " to go";
+    }
+  }
+
+  function renderTabs(){
+    els.tabs.innerHTML = "";
+    GROUPS.forEach(function(g, i){
+      var b = document.createElement("button");
+      b.className = "tab" + (i === state.activeGroup ? " active" : "");
+      b.type = "button";
+      b.setAttribute("role","tab");
+      var doneHere = g.items.reduce(function(acc,it){ return acc + (state.checks[it.name]?1:0); },0);
+      b.innerHTML = g.name + '<span class="count">' + doneHere + "/" + g.items.length + '</span>';
+      b.addEventListener("click", function(){
+        state.activeGroup = i;
+        renderTabs();
+        renderList();
+      });
+      els.tabs.appendChild(b);
     });
+  }
+
+  function renderList(){
+    var g = GROUPS[state.activeGroup];
+    els.groupTitle.textContent = g.name;
+    els.list.innerHTML = "";
+    g.items.forEach(function(it){
+      var checked = !!state.checks[it.name];
+      var tally = state.tallies[it.name] || 0;
+
+      var row = document.createElement("div");
+      row.className = "item" + (checked ? " checked" : "");
+      row.setAttribute("role","checkbox");
+      row.setAttribute("aria-checked", checked ? "true" : "false");
+      row.tabIndex = 0;
+
+      var check = document.createElement("div");
+      check.className = "check";
+
+      var body = document.createElement("div");
+      body.className = "item-body";
+      var nameEl = document.createElement("div");
+      nameEl.className = "item-name";
+      nameEl.textContent = it.name;
+      var tallyEl = document.createElement("span");
+      tallyEl.className = "tally" + (tally > 0 ? " show" : "");
+      tallyEl.textContent = "×" + tally;
+      nameEl.appendChild(tallyEl);
+      var descEl = document.createElement("div");
+      descEl.className = "item-desc";
+      descEl.textContent = it.desc;
+      body.appendChild(nameEl);
+      body.appendChild(descEl);
+
+      var add = document.createElement("button");
+      add.className = "add-btn";
+      add.type = "button";
+      add.textContent = "+";
+      add.title = "Log one application via " + it.name;
+      add.setAttribute("aria-label","Log one application via " + it.name);
+
+      function toggleCheck(){
+        if(state.checks[it.name]){
+          delete state.checks[it.name];
+        }else{
+          state.checks[it.name] = true;
+          // first check counts as one application if no tally yet
+          if(!state.tallies[it.name]) state.tallies[it.name] = 1;
+        }
+        save();
+        renderProgress();
+        renderTabs();
+        renderList();
+      }
+
+      function addOne(e){
+        e.stopPropagation();
+        state.tallies[it.name] = (state.tallies[it.name] || 0) + 1;
+        state.checks[it.name] = true;
+        save();
+        renderProgress();
+        renderTabs();
+        renderList();
+        showToast("+1 via " + it.name);
+      }
+
+      row.addEventListener("click", toggleCheck);
+      row.addEventListener("keydown", function(e){
+        if(e.key === " " || e.key === "Enter"){ e.preventDefault(); toggleCheck(); }
+      });
+      add.addEventListener("click", addOne);
+
+      row.appendChild(check);
+      row.appendChild(body);
+      row.appendChild(add);
+      els.list.appendChild(row);
+    });
+  }
+
+  var toastTimer;
+  function showToast(msg){
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ els.toast.classList.remove("show"); }, 1400);
+  }
+
+  function renderAll(){
+    renderDate();
+    renderProgress();
+    renderTabs();
+    renderList();
+  }
+
+  /* ---------- RESET ---------- */
+  els.resetBtn.addEventListener("click", function(){
+    if(!confirm("Reset today's progress? This clears all checks and counts for " + els.date.textContent + ".")) return;
+    state.checks = {};
+    state.tallies = {};
+    save();
+    renderProgress();
+    renderTabs();
+    renderList();
+    showToast("Day reset");
   });
-  if (!shown) {
-    const e = document.createElement("div");
-    e.className = "empty";
-    e.textContent = "No sites match your search.";
-    list.appendChild(e);
-  }
-}
 
-function renderAll() { renderScoreboard(); renderHistory(); renderList(); }
+  /* ---------- INIT ---------- */
+  load();
+  renderAll();
 
-$("quickAdd").onclick = () => { dayData(todayKey()).extra++; save(); renderAll(); };
-$("resetToday").onclick = () => {
-  if (confirm("Reset all of today's applications?")) {
-    data[todayKey()] = { sites: {}, extra: 0 };
-    save(); renderAll();
-  }
-};
-$("targetInput").onchange = e => {
-  const v = parseInt(e.target.value, 10);
-  if (v > 0) { target = v; save(); renderAll(); }
-};
-$("search").oninput = e => { query = e.target.value; renderList(); };
-
-// Roll over to a new day cleanly if the tab has been open past midnight
-setInterval(() => renderScoreboard(), 60 * 1000);
-
-renderChips();
-renderAll();
+  // watch for date rollover while page is open
+  setInterval(function(){
+    var k = todayKey();
+    if(k !== state.date){
+      state.date = k;
+      state.checks = {};
+      state.tallies = {};
+      save();
+      renderAll();
+      showToast("New day — reset");
+    }
+  }, 60000);
+})();
 </script>
 </body>
 </html>
